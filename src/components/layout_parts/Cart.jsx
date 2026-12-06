@@ -13,16 +13,17 @@ import {
 import ShoppingBagOutlinedIcon from "@mui/icons-material/ShoppingBagOutlined";
 import CloseIcon from "@mui/icons-material/Close";
 import DeleteIcon from "@mui/icons-material/Delete";
+import AddIcon from "@mui/icons-material/Add";
+import RemoveIcon from "@mui/icons-material/Remove";
+import { useSelector, useDispatch } from "react-redux";
+import { removeItem, updateQuantity } from "../../features/cartSlice";
 
-export default function Cart({
-  open,
-  onClose,
-  cart,
-  onRemoveItem,
-  totalItems,
-  totalPrice,
-  onCheckout,
-}) {
+export default function Cart({ open, onClose, onCheckout }) {
+  const dispatch = useDispatch();
+  const { items, totalQuantity, cartTotal } = useSelector(
+    (state) => state.cart
+  );
+
   return (
     <Drawer
       anchor="right"
@@ -37,7 +38,7 @@ export default function Cart({
         sx={{ mb: 2 }}
       >
         <Typography variant="h6" fontWeight={800}>
-          Shopping Bag ({totalItems})
+          Shopping Bag ({totalQuantity})
         </Typography>
         <IconButton onClick={onClose} size="small">
           <CloseIcon />
@@ -46,7 +47,7 @@ export default function Cart({
 
       <Divider sx={{ mb: 2 }} />
 
-      {cart.length === 0 ? (
+      {items.length === 0 ? (
         <Box sx={{ py: 8, textAlign: "center" }}>
           <ShoppingBagOutlinedIcon
             sx={{ fontSize: 48, color: "#cbd5e1", mb: 1 }}
@@ -61,12 +62,15 @@ export default function Cart({
       ) : (
         <>
           <List sx={{ flexGrow: 1, overflowY: "auto" }}>
-            {cart.map((item) => (
+            {items.map((item) => (
               <ListItem
-                key={item.id}
+                key={item.productId}
                 disableGutters
                 secondaryAction={
-                  <IconButton edge="end" onClick={() => onRemoveItem(item.id)}>
+                  <IconButton
+                    edge="end"
+                    onClick={() => dispatch(removeItem(item.productId))}
+                  >
                     <DeleteIcon fontSize="small" />
                   </IconButton>
                 }
@@ -74,10 +78,48 @@ export default function Cart({
                 <ListItemText
                   primary={
                     <Typography variant="subtitle2" fontWeight={700}>
-                      {item.name}
+                      {item.name || item.productId}
                     </Typography>
                   }
-                  secondary={`Qty: ${item.qty} × ₹${item.price.toLocaleString("en-IN")}`}
+                  secondary={
+                    <Stack
+                      direction="row"
+                      alignItems="center"
+                      spacing={1}
+                      sx={{ mt: 0.5 }}
+                    >
+                      <IconButton
+                        size="small"
+                        onClick={() =>
+                          dispatch(
+                            updateQuantity({
+                              productId: item.productId,
+                              quantity: item.quantity - 1,
+                            })
+                          )
+                        }
+                      >
+                        <RemoveIcon fontSize="inherit" />
+                      </IconButton>
+                      <Typography variant="body2">{item.quantity}</Typography>
+                      <IconButton
+                        size="small"
+                        onClick={() =>
+                          dispatch(
+                            updateQuantity({
+                              productId: item.productId,
+                              quantity: item.quantity + 1,
+                            })
+                          )
+                        }
+                      >
+                        <AddIcon fontSize="inherit" />
+                      </IconButton>
+                      <Typography variant="body2" color="text.secondary">
+                        × ₹{item.price.toLocaleString("en-IN")}
+                      </Typography>
+                    </Stack>
+                  }
                 />
               </ListItem>
             ))}
@@ -90,7 +132,7 @@ export default function Cart({
               Subtotal
             </Typography>
             <Typography variant="h6" fontWeight={800}>
-              ₹{totalPrice.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+              ₹{cartTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
             </Typography>
           </Stack>
 

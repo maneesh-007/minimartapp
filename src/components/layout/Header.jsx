@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSelector } from "react-redux";
 import {
   AppBar,
   Toolbar,
@@ -33,10 +34,10 @@ const NAV_LINKS = [
 export default function Header({
   searchQuery,
   setSearchQuery,
-  totalCartItems,
   onOpenCart,
 }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const totalQuantity = useSelector((state) => state.cart.totalQuantity);
 
   return (
     <>
@@ -190,7 +191,7 @@ export default function Header({
               <Button
                 variant="contained"
                 disableElevation
-                href="/signin"
+                href="/signup"
                 sx={{
                   bgcolor: "#0f172a",
                   color: "#fff",
@@ -202,7 +203,7 @@ export default function Header({
                   "&:hover": { bgcolor: "#1e293b" },
                 }}
               >
-                Sign In
+                Sign Up
               </Button>
             </Stack>
 
@@ -220,7 +221,7 @@ export default function Header({
                 "&:hover": { bgcolor: "#f1f5f9" },
               }}
             >
-              <Badge badgeContent={totalCartItems} color="primary">
+              <Badge badgeContent={totalQuantity} color="primary">
                 <ShoppingBagOutlinedIcon fontSize="small" />
               </Badge>
               <Typography
@@ -296,7 +297,7 @@ export default function Header({
             fullWidth
             variant="contained"
             disableElevation
-            href="/signin"
+            href="/signup"
             sx={{
               bgcolor: "#0f172a",
               color: "#fff",
@@ -305,7 +306,7 @@ export default function Header({
               borderRadius: 2,
             }}
           >
-            Sign In
+            Sign Up
           </Button>
         </Stack>
       </Drawer>

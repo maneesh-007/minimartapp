@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useDispatch } from "react-redux";
 import {
   Typography,
   Container,
@@ -19,38 +20,29 @@ import Header from "../layout/Header";
 import Footer from "../layout/Footer";
 import Cart from "../layout_parts/Cart";
 import Product from "../layout_parts/Product";
+import { addItem } from "../../features/cartSlice"; // Adjust path if needed
 
 export default function Home() {
-  const backend_url = process.env.BACKEND_URL;
+  const dispatch = useDispatch();
   const [searchQuery, setSearchQuery] = useState("");
-  const [cart, setCart] = useState([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
-  const [categories, setCategories] = useState([]);
 
   const handleAddToCart = (product) => {
-    setCart((prev) => {
-      const existing = prev.find((item) => item._id === product._id);
-      if (existing) {
-        return prev.map((item) =>
-          item._id === product._id ? { ...item, qty: item.qty + 1 } : item
-        );
-      }
-      return [...prev, { ...product, qty: 1 }];
-    });
+    dispatch(
+      addItem({
+        productId: product._id || product.id,
+        name: product.name,
+        price: product.price,
+        quantity: 1,
+      })
+    );
     setToastMessage(`Added "${product.name}" to your bag`);
-  };
-
-  const handleRemoveFromCart = (id) => {
-    setCart((prev) => prev.filter((item) => item._id !== id));
   };
 
   const handleCheckout = () => {
     // Add checkout navigation or order logic here
   };
-
-  const totalCartItems = cart.reduce((sum, item) => sum + item.qty, 0);
-  const totalCartPrice = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
 
   return (
     <Box
@@ -66,7 +58,6 @@ export default function Home() {
       <Header
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
-        totalCartItems={totalCartItems}
         onOpenCart={() => setDrawerOpen(true)}
       />
 
@@ -268,10 +259,6 @@ export default function Home() {
       <Cart
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        cart={cart}
-        onRemoveItem={handleRemoveFromCart}
-        totalItems={totalCartItems}
-        totalPrice={totalCartPrice}
         onCheckout={handleCheckout}
       />
 
