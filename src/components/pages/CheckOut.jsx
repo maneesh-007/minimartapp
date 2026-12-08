@@ -1,7 +1,9 @@
-import { useState } from "react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import { useNavigate } from "react-router-dom";
 import {
+  Alert,
+  Avatar,
   Box,
   Button,
   Container,
@@ -12,42 +14,42 @@ import {
   Paper,
   Radio,
   RadioGroup,
+  Snackbar,
   Stack,
   TextField,
   Typography,
-  Alert,
-  Avatar,
 } from "@mui/material";
 import ShoppingBagOutlinedIcon from "@mui/icons-material/ShoppingBagOutlined";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import Header from "../layout/Header";
 import Footer from "../layout/Footer";
 import Cart from "../layout_parts/Cart";
-import { clearCart } from "../../features/cartSlice"; // Adjust path if needed
-import { useNavigate } from "react-router-dom";
+import { clearCart } from "../../features/cartSlice";
 
 const roundMoney = (value) => Number(Number(value).toFixed(2));
 const DELIVERY_FEE = 40;
+const APP_NAME = "Minimart";
 
 export default function CheckOut() {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
+
   const { items, totalQuantity, cartTotal } = useSelector((state) => state.cart);
-  const { isAuthenticated,access_token } = useSelector((state) => state.auth);
+  const { isAuthenticated, access_token } = useSelector((state) => state.auth);
+
   const [searchQuery, setSearchQuery] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("upi");
   const [orderPlaced, setOrderPlaced] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [lastTxnId, setLastTxnId] = useState("");
 
-  const navigate = useNavigate();
-
-  useEffect(() => {
-
-    if(isAuthenticated == false){
-      navigate("/login");
-    }
-
-  },[])
+  const [toast, setToast] = useState({
+    open: false,
+    message: "",
+    severity: "success",
+  });
 
   const [shipping, setShipping] = useState({
     fullName: "",
@@ -59,19 +61,149 @@ export default function CheckOut() {
     postalCode: "",
   });
 
+  const cleanBaseUrl = (process.env.REACT_APP_BACKEND_URL || "").replace(/\/+$/, "");
   const effectiveDeliveryFee = items.length > 0 ? DELIVERY_FEE : 0;
   const grandTotal = roundMoney(cartTotal + effectiveDeliveryFee);
+
+  useEffect(() => {
+    if (isAuthenticated === false) {
+      navigate("/login");
+    }
+  }, [isAuthenticated, navigate]);
+
+  const showToast = (message, severity = "success") => {
+    setToast({ open: true, message, severity });
+  };
+
+  const handleCloseToast = (_, reason) => {
+    if (reason === "clickaway") return;
+    setToast((prev) => ({ ...prev, open: false }));
+  };
 
   const handleFieldChange = (field) => (event) => {
     setShipping((prev) => ({ ...prev, [field]: event.target.value }));
     if (errorMessage) setErrorMessage("");
   };
 
-  const handlePlaceOrder = (event) => {
+  const updateTransactionStatus = async (payload) => {
+    const res = await fetch(`${cleanBaseUrl}/payment/status`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(access_token ? { Authorization: `Bearer ${access_token}` } : {}),
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (!res.ok) {
+      throw new Error("Failed to update transaction status on server.");
+    }
+
+    return res.json();
+  };
+
+  const openRazorpayGateway = (checkoutData, fallbackAmountPaise) => {
+    if (!window.Razorpay) {
+      setSubmitting(false);
+      const msg = "Payment gateway script failed to load. Please refresh and try again.";
+      setErrorMessage(msg);
+      showToast(msg, "error");
+      return;
+    }
+
+    const razorpayKey =
+      checkoutData.key_id || process.env.REACT_APP_RAZORPAY_KEY_ID || "";
+
+    if (!razorpayKey) {
+      setSubmitting(false);
+      const msg = "Razorpay test key is missing in frontend environment variables.";
+      setErrorMessage(msg);
+      showToast(msg, "error");
+      return;
+    }
+
+    const options = {
+      key: razorpayKey,
+      amount: checkoutData.amount ?? fallbackAmountPaise,
+      currency: checkoutData.currency || "INR",
+      name: APP_NAME,
+      description: `Order Payment (${checkoutData.transaction_id})`,
+      ...(checkoutData.razorpay_order_id
+        ? { order_id: checkoutData.razorpay_order_id }
+        : {}),
+      prefill: {
+        name: shipping.fullName,
+        contact: shipping.phone,
+      },
+      handler: async function (response) {
+        try {
+          await updateTransactionStatus({
+            transaction_id: checkoutData.transaction_id,
+            status: "SUCCESS",
+            razorpay_payment_id: response.razorpay_payment_id || null,
+            razorpay_order_id: response.razorpay_order_id || null,
+            razorpay_signature: response.razorpay_signature || null,
+          });
+
+          setLastTxnId(checkoutData.transaction_id);
+          dispatch(clearCart());
+          setOrderPlaced(true);
+          setErrorMessage("");
+          showToast(
+            `Order placed! Transaction ID: ${checkoutData.transaction_id}`,
+            "success"
+          );
+        } catch (err) {
+          const msg = err.message || "Payment succeeded, but status update failed.";
+          setErrorMessage(msg);
+          showToast(msg, "error");
+        } finally {
+          setSubmitting(false);
+        }
+      },
+      modal: {
+        ondismiss: function () {
+          setSubmitting(false);
+          const msg = "Payment window closed before completion.";
+          setErrorMessage(msg);
+          showToast(msg, "warning");
+        },
+      },
+    };
+
+    const rzp = new window.Razorpay(options);
+
+    rzp.on("payment.failed", async function (resp) {
+      const reason =
+        resp?.error?.description || resp?.error?.reason || "Payment failed";
+      const gatewayPaymentId = resp?.error?.metadata?.payment_id || null;
+
+      try {
+        await updateTransactionStatus({
+          transaction_id: checkoutData.transaction_id,
+          status: "FAILED",
+          razorpay_payment_id: gatewayPaymentId,
+          reason,
+        });
+      } catch {
+        // Keep UI failure feedback even if status call encounters an issue
+      }
+
+      setSubmitting(false);
+      setErrorMessage(`Payment failed: ${reason}`);
+      showToast(`Payment failed: ${reason}`, "error");
+    });
+
+    rzp.open();
+  };
+
+  const handlePlaceOrder = async (event) => {
     event.preventDefault();
 
     if (items.length === 0) {
-      setErrorMessage("Your cart is empty. Add items before checking out.");
+      const msg = "Your cart is empty. Add items before checking out.";
+      setErrorMessage(msg);
+      showToast(msg, "error");
       return;
     }
 
@@ -83,18 +215,56 @@ export default function CheckOut() {
       !shipping.state.trim() ||
       !shipping.postalCode.trim()
     ) {
-      setErrorMessage("Please fill in all required delivery fields.");
+      const msg = "Please fill in all required delivery fields.";
+      setErrorMessage(msg);
+      showToast(msg, "error");
       return;
     }
 
-    // Replace with your order API call (e.g., FastAPI checkout endpoint)
-    dispatch(clearCart());
-    setOrderPlaced(true);
+    setSubmitting(true);
     setErrorMessage("");
+
+    try {
+      const url = `${cleanBaseUrl}/payment/checkouts`;
+      const response = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(access_token ? { Authorization: `Bearer ${access_token}` } : {}),
+        },
+        body: JSON.stringify({
+          ...shipping,
+          paymentMethod,
+          items: items.map((item) => ({
+            productId: item.id ?? item.productId,
+            quantity: item.quantity,
+          })),
+          amount: grandTotal,
+        }),
+      });
+
+      if (!response.ok) {
+        const errBody = await response.json().catch(() => ({}));
+        throw new Error(errBody.detail || "Could not initiate checkout transaction.");
+      }
+
+      const result = await response.json();
+
+      if (!result.transaction_id) {
+        throw new Error("Backend did not return a transaction_id.");
+      }
+
+      const amountInPaise = Math.round(grandTotal * 100);
+      openRazorpayGateway(result, amountInPaise);
+    } catch (err) {
+      setSubmitting(false);
+      const msg = err.message || "Something went wrong while placing the order.";
+      setErrorMessage(msg);
+      showToast(msg, "error");
+    }
   };
 
   return (
-    
     <Box
       sx={{
         bgcolor: "#f8fafc",
@@ -134,12 +304,17 @@ export default function CheckOut() {
           >
             <CheckCircleIcon sx={{ fontSize: 56, color: "#15803d", mb: 2 }} />
             <Typography variant="h5" sx={{ fontWeight: 700, mb: 1 }}>
-              Order Confirmed
+              Order Placed
             </Typography>
-            <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
+            <Typography variant="body1" color="text.secondary" sx={{ mb: 1.5 }}>
               Thanks, {shipping.fullName || "customer"}. Your order is being prepared for
               delivery to {shipping.addressLine1}, {shipping.city}.
             </Typography>
+            {lastTxnId && (
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+                Transaction ID: <strong>{lastTxnId}</strong>
+              </Typography>
+            )}
             <Button
               variant="contained"
               href="/"
@@ -332,24 +507,35 @@ export default function CheckOut() {
                   }}
                 >
                   <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>
-                    Order Summary ({totalQuantity} {totalQuantity === 1 ? "item" : "items"})
+                    Order Summary ({totalQuantity}{" "}
+                    {totalQuantity === 1 ? "item" : "items"})
                   </Typography>
 
                   <Stack spacing={2} sx={{ mb: 2.5 }}>
-                    {items.map((item) => (
+                    {items.map((item, idx) => (
                       <Stack
-                        key={item.productId}
+                        key={item.productId ?? item.id ?? idx}
                         direction="row"
                         alignItems="center"
                         justifyContent="space-between"
                         spacing={1.5}
                       >
-                        <Stack direction="row" alignItems="center" spacing={1.5} sx={{ minWidth: 0 }}>
+                        <Stack
+                          direction="row"
+                          alignItems="center"
+                          spacing={1.5}
+                          sx={{ minWidth: 0 }}
+                        >
                           <Avatar
                             src={item.imageUrl || undefined}
                             alt={item.name}
                             variant="rounded"
-                            sx={{ width: 48, height: 48, bgcolor: "#f1f5f9", flexShrink: 0 }}
+                            sx={{
+                              width: 48,
+                              height: 48,
+                              bgcolor: "#f1f5f9",
+                              flexShrink: 0,
+                            }}
                           />
                           <Box sx={{ minWidth: 0 }}>
                             <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
@@ -361,7 +547,7 @@ export default function CheckOut() {
                           </Box>
                         </Stack>
                         <Typography variant="body2" sx={{ fontWeight: 700, flexShrink: 0 }}>
-                          ₹{roundMoney(item.totalPrice)}
+                          ₹{roundMoney(item.totalPrice ?? item.price * item.quantity)}
                         </Typography>
                       </Stack>
                     ))}
@@ -404,6 +590,7 @@ export default function CheckOut() {
                     variant="contained"
                     size="large"
                     fullWidth
+                    disabled={submitting}
                     sx={{
                       bgcolor: "#0f172a",
                       color: "#fff",
@@ -414,7 +601,7 @@ export default function CheckOut() {
                       "&:hover": { bgcolor: "#1e293b" },
                     }}
                   >
-                    Place Order · ₹{grandTotal}
+                    {submitting ? "Processing..." : `Place Order · ₹${grandTotal}`}
                   </Button>
                 </Paper>
               </Grid>
@@ -430,6 +617,22 @@ export default function CheckOut() {
         onClose={() => setDrawerOpen(false)}
         onCheckout={() => setDrawerOpen(false)}
       />
+
+      <Snackbar
+        open={toast.open}
+        autoHideDuration={4000}
+        onClose={handleCloseToast}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+      >
+        <Alert
+          onClose={handleCloseToast}
+          severity={toast.severity}
+          variant="filled"
+          sx={{ width: "100%", borderRadius: 2 }}
+        >
+          {toast.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }
