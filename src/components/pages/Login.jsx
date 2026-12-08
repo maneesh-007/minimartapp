@@ -13,11 +13,14 @@ import {
 } from "@mui/material";
 import Header from "../layout/Header";
 import Footer from "../layout/Footer";
-
+import { useDispatch } from "react-redux";
+import {setAccessToken} from '../../features/authSlice'
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const dispatch = useDispatch();
 
   const [toast, setToast] = useState({
     open: false,
@@ -80,6 +83,11 @@ export default function Login() {
           Boolean(data.access_token));
 
       if (isLoginSuccessful) {
+        dispatch(setAccessToken({
+          access_token:data.access_token,
+          isAuthenticated:true
+
+        }))
         showToast(data.message || "Login successful!", "success");
         setTimeout(() => {
           navigate("/");

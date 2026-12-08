@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useSelector } from "react-redux";
+import { Link as RouterLink } from "react-router-dom";
 import {
   AppBar,
   Toolbar,
@@ -25,10 +26,10 @@ import MenuIcon from "@mui/icons-material/Menu";
 import CloseIcon from "@mui/icons-material/Close";
 
 const NAV_LINKS = [
-  { label: "Home", href: "/" },
-  { label: "Featured", href: "#catalog" },
-  { label: "About", href: "/about" },
-  { label: "Contact", href: "/contact" },
+  { label: "Home", to: "/" },
+  { label: "Featured", to: "/#catalog" },
+  { label: "About", to: "/about" },
+  { label: "Contact", to: "/contact" },
 ];
 
 export default function Header({
@@ -81,8 +82,8 @@ export default function Header({
 
             {/* Brand Logo */}
             <Stack
-              component="a"
-              href="/"
+              component={RouterLink}
+              to="/"
               direction="row"
               alignItems="center"
               spacing={1}
@@ -121,7 +122,8 @@ export default function Header({
               {NAV_LINKS.map((link) => (
                 <Button
                   key={link.label}
-                  href={link.href}
+                  component={RouterLink}
+                  to={link.to}
                   sx={{
                     color: "#334155",
                     fontWeight: 600,
@@ -168,14 +170,15 @@ export default function Header({
 
             <Box sx={{ flexGrow: 1, display: { xs: "none", lg: "block" } }} />
 
-            {/* Desktop Auth Buttons (Login / Sign In) */}
+            {/* Desktop Auth Buttons (Login / Sign Up) */}
             <Stack
               direction="row"
               spacing={1}
               sx={{ display: { xs: "none", sm: "flex" }, flexShrink: 0 }}
             >
               <Button
-                href="/login"
+                component={RouterLink}
+                to="/login"
                 sx={{
                   color: "#0f172a",
                   fontWeight: 600,
@@ -191,7 +194,8 @@ export default function Header({
               <Button
                 variant="contained"
                 disableElevation
-                href="/signup"
+                component={RouterLink}
+                to="/signup"
                 sx={{
                   bgcolor: "#0f172a",
                   color: "#fff",
@@ -262,8 +266,8 @@ export default function Header({
           {NAV_LINKS.map((link) => (
             <ListItem key={link.label} disablePadding>
               <ListItemButton
-                component="a"
-                href={link.href}
+                component={RouterLink}
+                to={link.to}
                 onClick={() => setMobileMenuOpen(false)}
                 sx={{ borderRadius: 1.5 }}
               >
@@ -282,7 +286,9 @@ export default function Header({
           <Button
             fullWidth
             variant="outlined"
-            href="/login"
+            component={RouterLink}
+            to="/login"
+            onClick={() => setMobileMenuOpen(false)}
             sx={{
               borderColor: "#cbd5e1",
               color: "#0f172a",
@@ -297,7 +303,9 @@ export default function Header({
             fullWidth
             variant="contained"
             disableElevation
-            href="/signup"
+            component={RouterLink}
+            to="/signup"
+            onClick={() => setMobileMenuOpen(false)}
             sx={{
               bgcolor: "#0f172a",
               color: "#fff",

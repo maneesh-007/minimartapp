@@ -1,15 +1,17 @@
 import { createSlice } from '@reduxjs/toolkit';
 
+const roundMoney = (value) => Number(Number(value).toFixed(2));
+
 const initialState = {
-  items: [], // Each item: { productId: '', quantity: 0, price: 0, totalPrice: 0 }
+  items: [], // Each item: { productId: '', name: '', imageUrl: '', quantity: 0, price: 0, totalPrice: 0 }
   totalQuantity: 0,
   cartTotal: 0,
 };
 
 const recalculateTotals = (state) => {
   state.totalQuantity = state.items.reduce((sum, item) => sum + item.quantity, 0);
-  state.cartTotal = Number(
-    state.items.reduce((sum, item) => sum + item.totalPrice, 0).toFixed(2)
+  state.cartTotal = roundMoney(
+    state.items.reduce((sum, item) => sum + item.totalPrice, 0)
   );
 };
 
@@ -18,18 +20,25 @@ const cartSlice = createSlice({
   initialState,
   reducers: {
     addItem: (state, action) => {
-      const { productId, price, quantity = 1 } = action.payload;
+      const { productId, name = '', imageUrl = '', price, quantity = 1 } = action.payload;
+      if (!productId || quantity <= 0) return;
+
       const existingItem = state.items.find((item) => item.productId === productId);
 
       if (existingItem) {
+        if (name) existingItem.name = name;
+        if (imageUrl) existingItem.imageUrl = imageUrl;
+        if (price !== undefined) existingItem.price = price;
         existingItem.quantity += quantity;
-        existingItem.totalPrice = Number((existingItem.quantity * existingItem.price).toFixed(2));
+        existingItem.totalPrice = roundMoney(existingItem.quantity * existingItem.price);
       } else {
         state.items.push({
           productId,
+          name,
+          imageUrl,
           quantity,
           price,
-          totalPrice: Number((quantity * price).toFixed(2)),
+          totalPrice: roundMoney(quantity * price),
         });
       }
 
@@ -46,7 +55,7 @@ const cartSlice = createSlice({
         state.items = state.items.filter((i) => i.productId !== productId);
       } else {
         item.quantity = quantity;
-        item.totalPrice = Number((item.quantity * item.price).toFixed(2));
+        item.totalPrice = roundMoney(item.quantity * item.price);
       }
 
       recalculateTotals(state);

@@ -33,6 +33,7 @@ export default function Home() {
       addItem({
         productId: product._id || product.id,
         name: product.name,
+        imageUrl: product.imageUrl || product.image || product.image_url || "",
         price: product.price,
         quantity: 1,
       })

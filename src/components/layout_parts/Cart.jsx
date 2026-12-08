@@ -16,6 +16,7 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import AddIcon from "@mui/icons-material/Add";
 import RemoveIcon from "@mui/icons-material/Remove";
 import { useSelector, useDispatch } from "react-redux";
+import { Link as RouterLink } from "react-router-dom";
 import { removeItem, updateQuantity } from "../../features/cartSlice";
 
 export default function Cart({ open, onClose, onCheckout }) {
@@ -23,6 +24,11 @@ export default function Cart({ open, onClose, onCheckout }) {
   const { items, totalQuantity, cartTotal } = useSelector(
     (state) => state.cart
   );
+
+  const handleCheckoutClick = () => {
+    onCheckout?.();
+    onClose?.();
+  };
 
   return (
     <Drawer
@@ -137,11 +143,13 @@ export default function Cart({ open, onClose, onCheckout }) {
           </Stack>
 
           <Button
+            component={RouterLink}
+            to="/checkout"
             fullWidth
             variant="contained"
             size="large"
             disableElevation
-            onClick={onCheckout}
+            onClick={handleCheckoutClick}
             sx={{
               bgcolor: "#0f172a",
               textTransform: "none",
