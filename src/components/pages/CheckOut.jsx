@@ -223,7 +223,7 @@ export default function CheckOut() {
 
     setSubmitting(true);
     setErrorMessage("");
-
+    console.log(access_token);
     try {
       const url = `${cleanBaseUrl}/payment/checkouts`;
       const response = await fetch(url, {
