@@ -39,7 +39,6 @@ export default function CheckOut() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState("upi");
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -223,7 +222,14 @@ export default function CheckOut() {
 
     setSubmitting(true);
     setErrorMessage("");
-    console.log(access_token);
+    console.log(JSON.stringify({
+          ...shipping,
+          items: items.map((item) => ({
+            productId: item.id ?? item.productId,
+            quantity: item.quantity,
+          })),
+          amount: grandTotal,
+        }));
     try {
       const url = `${cleanBaseUrl}/payment/checkouts`;
       const response = await fetch(url, {
@@ -234,7 +240,6 @@ export default function CheckOut() {
         },
         body: JSON.stringify({
           ...shipping,
-          paymentMethod,
           items: items.map((item) => ({
             productId: item.id ?? item.productId,
             quantity: item.quantity,
@@ -456,41 +461,7 @@ export default function CheckOut() {
                   </Grid>
                 </Paper>
 
-                <Paper
-                  elevation={0}
-                  sx={{
-                    p: 3,
-                    borderRadius: 3,
-                    border: "1px solid #e2e8f0",
-                    bgcolor: "#fff",
-                  }}
-                >
-                  <Typography variant="h6" sx={{ fontWeight: 700, mb: 1.5 }}>
-                    Payment Method
-                  </Typography>
-                  <FormControl>
-                    <RadioGroup
-                      value={paymentMethod}
-                      onChange={(e) => setPaymentMethod(e.target.value)}
-                    >
-                      <FormControlLabel
-                        value="upi"
-                        control={<Radio />}
-                        label="UPI (GPay, PhonePe, Paytm)"
-                      />
-                      <FormControlLabel
-                        value="card"
-                        control={<Radio />}
-                        label="Credit / Debit Card"
-                      />
-                      <FormControlLabel
-                        value="cod"
-                        control={<Radio />}
-                        label="Cash on Delivery"
-                      />
-                    </RadioGroup>
-                  </FormControl>
-                </Paper>
+                
               </Grid>
 
               {/* Order Summary */}

@@ -56,10 +56,10 @@ export default function AdminLogin() {
       });
 
       const data = await response.json();
-
+      
       dispatch(setAdmin({
         access_token: data.access_token,
-        name: data.name,
+        name: data.admin_name,
         email: data.email
       }));
 

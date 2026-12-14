@@ -1,5 +1,4 @@
 import { useState } from "react";
-
 import {
   AppBar,
   Avatar,
@@ -20,6 +19,7 @@ import {
   useTheme,
 } from "@mui/material";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useSelector } from "react-redux";
 
 import AdminPanelSettingsOutlinedIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
 import MenuIcon from "@mui/icons-material/Menu";
@@ -40,8 +40,8 @@ import LogoutOutlinedIcon from "@mui/icons-material/LogoutOutlined";
 export const DRAWER_WIDTH = 265;
 
 export default function AdminHeader({
-  adminName = "Admin",
-  adminEmail = "admin@minimart.com",
+  adminName: fallbackName = "Admin",
+  adminEmail: fallbackEmail = "admin@minimart.com",
   profilePic = "",
   onLogout,
 }) {
@@ -49,6 +49,13 @@ export default function AdminHeader({
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
   const navigate = useNavigate();
   const location = useLocation();
+
+  const storeName = useSelector((state) => state.admin?.name);
+  const storeEmail = useSelector((state) => state.admin?.email);
+
+  const adminName = storeName || fallbackName;
+  const adminEmail = storeEmail || fallbackEmail;
+  const avatarInitial = (adminName || "A").charAt(0).toUpperCase();
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [anchorEl, setAnchorEl] = useState(null);
@@ -157,6 +164,18 @@ export default function AdminHeader({
           </ListItemIcon>
           <ListItemText
             primary="Dashboard"
+            primaryTypographyProps={{ fontSize: 14, fontWeight: 600 }}
+          />
+        </ListItemButton>
+        <ListItemButton
+          sx={navItemSx(isActive("/system/admin/feedback"))}
+          onClick={() => handleNavigate("/system/admin/feedback")}
+        >
+          <ListItemIcon sx={{ color: "inherit", minWidth: 38 }}>
+            <DashboardOutlinedIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText
+            primary="Feedback"
             primaryTypographyProps={{ fontSize: 14, fontWeight: 600 }}
           />
         </ListItemButton>
@@ -436,7 +455,7 @@ export default function AdminHeader({
                   fontWeight: 700,
                 }}
               >
-                {adminName.charAt(0).toUpperCase()}
+                {avatarInitial}
               </Avatar>
               <Box sx={{ display: { xs: "none", sm: "block" }, textAlign: "left" }}>
                 <Typography variant="body2" sx={{ fontWeight: 700, lineHeight: 1.2 }}>

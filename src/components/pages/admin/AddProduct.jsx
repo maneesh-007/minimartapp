@@ -31,7 +31,7 @@ import {
 } from "@mui/icons-material";
 import AdminHeader, { AdminMain } from "../../layout/AdminHeader";
 import AdminFooter from "../../layout/AdminFooter";
-
+import { useSelector } from "react-redux";
 const CATEGORIES = [
   "Electronics",
   "Apparel & Fashion",
@@ -92,6 +92,8 @@ export default function AddProduct() {
     message: "",
     severity: "success",
   });
+    const [isAdminAuthenticated, accessToken] = useSelector((state) => [state.admin?.isAdminAuthenticated, state.admin?.access_token]);
+
 
   useEffect(() => {
     if (!imageFile) {
@@ -176,6 +178,9 @@ export default function AddProduct() {
 
       const result = await fetch("http://localhost:8000/product/add", {
         method: "POST",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },  
         body: payload,
       });
 

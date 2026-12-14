@@ -27,7 +27,7 @@ import CloseIcon from "@mui/icons-material/Close";
 
 const NAV_LINKS = [
   { label: "Home", to: "/" },
-  { label: "Featured", to: "/#catalog" },
+  { label: "Featured", to: "/featured" },
   { label: "About", to: "/about" },
   { label: "Contact", to: "/contact" },
 ];

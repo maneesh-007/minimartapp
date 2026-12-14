@@ -17,17 +17,13 @@ import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
 import FavoriteIcon from "@mui/icons-material/Favorite";
 import CloseIcon from "@mui/icons-material/Close";
 
-
-
-
 export default function Product({ searchQuery = "", onAddToCart }) {
   const [products, setProducts] = useState([]);
-  const [categories,setCategories] = useState([])
+  const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [wishlist, setWishlist] = useState([]);
   const [previewProduct, setPreviewProduct] = useState(null);
   const url = process.env.REACT_APP_BACKEND_URL;
-  //const CATEGORIES = ["All", "Groceries", "Electronics", "Dress"];
 
   const toggleWishlist = (id) => {
     setWishlist((prev) =>
@@ -47,24 +43,20 @@ export default function Product({ searchQuery = "", onAddToCart }) {
     setProducts(response);
   };
 
-  const fetchCategorries = async() =>{
-    const result = await fetch(url+"product/all-category", {
-      method:"GET",
+  const fetchCategorries = async () => {
+    const result = await fetch(url + "product/all-category", {
+      method: "GET",
       headers: {
         Accept: "application/json",
-      }
-
+      },
     });
 
-    const res = await result.json()
+    const res = await result.json();
 
     const categoryNames = ["All", ...res.map((category) => category.name)];
 
     setCategories(categoryNames);
-
-
-  }
-
+  };
 
   useEffect(() => {
     fetchProduct();
@@ -309,7 +301,7 @@ export default function Product({ searchQuery = "", onAddToCart }) {
               position: "relative",
               bgcolor: "#fff",
               borderRadius: 3,
-              p: 2,
+              p: 2.5,
               overflow: "hidden",
               boxShadow: "0 24px 48px -12px rgba(0, 0, 0, 0.35)",
             },
@@ -341,17 +333,30 @@ export default function Product({ searchQuery = "", onAddToCart }) {
               sx={{
                 display: "block",
                 maxWidth: "100%",
-                maxHeight: "75vh",
+                maxHeight: "65vh",
                 objectFit: "contain",
                 borderRadius: 2,
                 mx: "auto",
               }}
             />
             <Typography
-              variant="subtitle1"
-              sx={{ fontWeight: 700, mt: 1.5, color: "#0f172a" }}
+              variant="h6"
+              sx={{ fontWeight: 700, mt: 2, color: "#0f172a" }}
             >
               {previewProduct.name}
+            </Typography>
+            <Typography
+              variant="body2"
+              sx={{
+                mt: 1,
+                color: "#475569",
+                whiteSpace: "pre-line",
+                lineHeight: 1.6,
+                maxWidth: 620,
+                mx: "auto",
+              }}
+            >
+              {previewProduct.description || "No description available."}
             </Typography>
           </Box>
         )}

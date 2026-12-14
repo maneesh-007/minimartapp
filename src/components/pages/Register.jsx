@@ -115,7 +115,7 @@ export default function Register() {
 
       const data = await response.json().catch(() => ({}));
 
-      if (!response.ok) {
+      if (!response.ok ) {
         throw new Error(
           data.message || data.detail || `Registration failed (${response.status})`
         );
@@ -123,7 +123,7 @@ export default function Register() {
 
       setStatus({
         type: "success",
-        message: data.message || "Account created successfully! Welcome aboard.",
+        message:  "Account created successfully! Welcome aboard.",
       });
       setToastOpen(true);
       setFormData(INITIAL_FORM);
