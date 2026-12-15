@@ -36,6 +36,7 @@ import {
 
 import AdminHeader, { AdminMain } from "../../layout/AdminHeader";
 import AdminFooter from "../../layout/AdminFooter";
+import { adminAuthFetch } from "../../../services/adminAuthFetch";
 
 import {
   FeedbackOutlined as FeedbackIcon,
@@ -46,6 +47,17 @@ import {
   Error as DeleteIcon,
   Refresh as RefreshIcon,
 } from "@mui/icons-material";
+
+async function parseJsonSafely(response) {
+  const rawText = await response.text();
+  if (!rawText) return null;
+  try {
+    return JSON.parse(rawText);
+  } catch {
+    return null;
+  }
+}
+
 export default function Feedback() {
   const [feedbacks, setFeedbacks] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -64,18 +76,18 @@ export default function Feedback() {
     severity: "success",
   });
 
-  const [isAdminAuthenticated, access_token] = useSelector((state) => [
-    state.admin?.isAuthenticated ?? state.admin?.isAdminAuthenticated,
-    state.admin?.access_token,
-  ]);
+  const isAdminAuthenticated = useSelector(
+    (state) => state.admin?.isAuthenticated ?? state.admin?.isAdminAuthenticated
+  );
+  const accessToken = useSelector((state) => state.admin?.access_token);
 
   const baseUrl = process.env.REACT_APP_BACKEND_URL || "http://localhost:8000/";
   const navigate = useNavigate();
 
   const resolveEndpoint = useCallback(
     (path) => {
-      const normalizedBase = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
-      return `${normalizedBase}${path.replace(/^\/+/, "")}`;
+      const normalizedBase = baseUrl.replace(/\/+$/, "");
+      return `${normalizedBase}/${path.replace(/^\/+/, "")}`;
     },
     [baseUrl]
   );
@@ -83,20 +95,22 @@ export default function Feedback() {
   const fetchFeedbacks = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await fetch(resolveEndpoint("feedback/"), {
+      const response = await adminAuthFetch(resolveEndpoint("feedback/"), {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
-          ...(access_token ? { Authorization: `Bearer ${access_token}` } : {}),
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         },
       });
 
-      const data = await response.json();
+      const data = await parseJsonSafely(response);
       if (!response.ok) {
-        throw new Error(data?.detail || data?.message || "Failed to load feedback.");
+        throw new Error(
+          data?.detail || data?.message || `Failed to load feedback (${response.status}).`
+        );
       }
 
-      setFeedbacks(Array.isArray(data) ? data : []);
+      setFeedbacks(Array.isArray(data) ? data : data?.items || []);
     } catch (err) {
       setToast({
         open: true,
@@ -106,47 +120,55 @@ export default function Feedback() {
     } finally {
       setLoading(false);
     }
-  }, [access_token, resolveEndpoint]);
+  }, [accessToken, resolveEndpoint]);
 
   useEffect(() => {
-
-    if (isAdminAuthenticated === false && !access_token) {
-      //navigate("/system/admin/login");
+    if (isAdminAuthenticated === false && !accessToken) {
+      // navigate("/system/admin/login");
       console.log("Admin not authenticated. Redirecting to login.");
       console.log("isAdminAuthenticated:", isAdminAuthenticated);
-      console.log("access_token:", access_token);
+      console.log("accessToken:", accessToken);
       return;
     }
     fetchFeedbacks();
-  }, [isAdminAuthenticated, access_token, navigate, fetchFeedbacks]);
+  }, [isAdminAuthenticated, accessToken, navigate, fetchFeedbacks]);
 
   const handleToggleResolved = async (item) => {
     setActionLoadingId(item.id);
     try {
-      const response = await fetch(resolveEndpoint(`feedback/${item.id}`), {
+      const response = await adminAuthFetch(resolveEndpoint(`feedback/${item.id}`), {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
-          ...(access_token ? { Authorization: `Bearer ${access_token}` } : {}),
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         },
         body: JSON.stringify({ is_resolved: !item.is_resolved }),
       });
 
-      const updated = await response.json();
+      const updated = await parseJsonSafely(response);
       if (!response.ok) {
-        throw new Error(updated?.detail || "Failed to update feedback status.");
+        throw new Error(
+          updated?.detail ||
+            updated?.message ||
+            `Failed to update feedback status (${response.status}).`
+        );
       }
 
+      const nextItem =
+        updated && typeof updated === "object"
+          ? { ...item, ...updated }
+          : { ...item, is_resolved: !item.is_resolved };
+
       setFeedbacks((prev) =>
-        prev.map((fb) => (fb.id === item.id ? { ...fb, ...updated } : fb))
+        prev.map((fb) => (fb.id === item.id ? nextItem : fb))
       );
       if (selectedFeedback?.id === item.id) {
-        setSelectedFeedback((prev) => ({ ...prev, ...updated }));
+        setSelectedFeedback(nextItem);
       }
 
       setToast({
         open: true,
-        message: updated.is_resolved
+        message: nextItem.is_resolved
           ? "Marked feedback as resolved."
           : "Reopened feedback.",
         severity: "success",
@@ -168,16 +190,18 @@ export default function Feedback() {
     setActionLoadingId(targetId);
 
     try {
-      const response = await fetch(resolveEndpoint(`feedback/${targetId}`), {
+      const response = await adminAuthFetch(resolveEndpoint(`feedback/${targetId}`), {
         method: "DELETE",
         headers: {
-          ...(access_token ? { Authorization: `Bearer ${access_token}` } : {}),
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         },
       });
 
-      const data = await response.json().catch(() => ({}));
+      const data = await parseJsonSafely(response);
       if (!response.ok) {
-        throw new Error(data?.detail || "Failed to delete feedback.");
+        throw new Error(
+          data?.detail || data?.message || `Failed to delete feedback (${response.status}).`
+        );
       }
 
       setFeedbacks((prev) => prev.filter((fb) => fb.id !== targetId));

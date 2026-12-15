@@ -19,6 +19,9 @@ import Contact from "./components/pages/Contact";
 import Featured from "./components/pages/Featured";
 import Feedback from "./components/pages/admin/Feedback";
 import Sales from "./components/pages/admin/Sales";
+import CustomerRouteGuard from "./components/CustomerRouteGuard";
+import AdminRouteGuard from "./components/AdminRouteGuard";
+
 export default function App() {
   return (
     <ErrorBoundary fallback={<h1>Sorry Some error Occured Please Try Later </h1>}>
@@ -31,17 +34,26 @@ export default function App() {
             <Route path="/contact" element={<Contact />} />
             <Route path="/signup" element={<Register />} />
             <Route path="/login" element={<Login />} />
-            <Route path="/checkout" element={<CheckOut />} />
-
+           { /* Authenticated Customer Routes */ }
+            <Route element={<CustomerRouteGuard />}>
+              <Route path="/checkout" element={<CheckOut />} />
+            </Route>
             {/* Pathless-element parent just prefixes /system/admin */}
+            
             <Route path="/system/admin">
+
               <Route path="login" element={<AdminLogin />} />
+               
+               {/* protected admin routes */}
+               <Route element={<AdminRouteGuard/>}> 
+
                <Route path="dashboard" element={<Dashboard />} />
                <Route path="feedback" element={<Feedback />} />
                <Route path="add-product" element={<AddProduct />} />
                <Route path="products/:id" element={<EditProduct />} />
                <Route path="products" element={<Products />} />  
                <Route path="sales/:period" element={<Sales />} />
+               </Route>
             </Route>
           </Routes>
         </Router>

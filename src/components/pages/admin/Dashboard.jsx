@@ -162,11 +162,7 @@ export default function Dashboard() {
 
   const [stats] = useState(KPI_CARDS);
 
-  useEffect(() => {
-    if (!isAdminAuthenticated || !accessToken) {
-      navigate("/system/admin/login");
-    }
-  }, [isAdminAuthenticated, accessToken, navigate]);
+  
 
   const formatRupees = (amount) =>
     new Intl.NumberFormat("en-IN", {

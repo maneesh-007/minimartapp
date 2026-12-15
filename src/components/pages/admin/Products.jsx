@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
@@ -26,70 +26,102 @@ import {
 } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
-import AddIcon from '@mui/icons-material/Add';
 import ImageNotSupportedIcon from '@mui/icons-material/ImageNotSupported';
 
 import AdminHeader, { AdminMain } from '../../layout/AdminHeader';
 import AdminFooter from '../../layout/AdminFooter';
+import { adminAuthFetch } from '../../../services/adminAuthFetch';
+
+async function parseJsonSafely(response) {
+  const rawText = await response.text();
+  if (!rawText) return null;
+  try {
+    return JSON.parse(rawText);
+  } catch {
+    return null;
+  }
+}
 
 export default function Products() {
-  const isAdminAuthenticated = useSelector((state) => state.admin.isAdminAuthenticated);
-  const access_token = useSelector((state) => state.admin.access_token);
+  const isAdminAuthenticated = useSelector(
+    (state) => state.admin?.isAdminAuthenticated
+  );
+  const accessToken = useSelector((state) => state.admin?.access_token);
 
-  const baseUrl = process.env.REACT_APP_BACKEND_URL || '';
+  const baseUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8000';
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const navigate = useNavigate();
 
-  const resolveImageUrl = (imagePath) => {
-    if (!imagePath) return '';
-    if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
-      return imagePath;
-    }
-    return `${baseUrl}${imagePath.replace(/^\/+/, '')}`;
-  };
+  const resolveUrl = useCallback(
+    (path) => {
+      if (!path) return '';
+      if (path.startsWith('http://') || path.startsWith('https://')) {
+        return path;
+      }
+      const normalizedBase = baseUrl.replace(/\/+$/, '');
+      return `${normalizedBase}/${path.replace(/^\/+/, '')}`;
+    },
+    [baseUrl]
+  );
 
-  const fetchProducts = async () => {
+  const fetchProducts = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await fetch(`${baseUrl}product/all-products`, {
+      const response = await adminAuthFetch(resolveUrl('product/all-products'), {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${access_token}`,
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         },
       });
-      const result = await response.json();
-      console.log('Fetched products:', result);
+
+      const result = await parseJsonSafely(response);
+      if (!response.ok) {
+        throw new Error(
+          result?.detail || result?.message || `Failed to fetch products (${response.status})`
+        );
+      }
+
       setProducts(Array.isArray(result) ? result : []);
     } catch (error) {
       console.error('Error fetching products:', error);
     } finally {
       setLoading(false);
     }
-  };
+  }, [accessToken, resolveUrl]);
 
   useEffect(() => {
-    if (!isAdminAuthenticated || !access_token) {
+    if (!isAdminAuthenticated || !accessToken) {
       navigate('/system/admin/login');
       return;
     }
     fetchProducts();
-  }, [isAdminAuthenticated, access_token]);
+  }, [isAdminAuthenticated, accessToken, navigate, fetchProducts]);
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
     try {
-      const response = await fetch(`${baseUrl}api/products/${deleteTarget._id}`, {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${access_token}`,
-        },
-      });
+      const response = await adminAuthFetch(
+        resolveUrl(`api/products/${deleteTarget._id}`),
+        {
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          },
+        }
+      );
+
       if (response.ok) {
         fetchProducts();
+      } else {
+        const result = await parseJsonSafely(response);
+        console.error(
+          'Failed to delete product:',
+          result?.detail || result?.message || response.status
+        );
       }
     } catch (error) {
       console.error('Error deleting product:', error);
@@ -112,7 +144,6 @@ export default function Products() {
             <Typography variant="h4" component="h1" fontWeight={600}>
               Products
             </Typography>
-            
           </Stack>
 
           <TableContainer component={Paper} elevation={2}>
@@ -147,7 +178,7 @@ export default function Products() {
                       <TableCell>{index + 1}</TableCell>
                       <TableCell>
                         <Avatar
-                          src={resolveImageUrl(product.image)}
+                          src={resolveUrl(product.image)}
                           alt={product.name}
                           variant="rounded"
                           sx={{ width: 56, height: 56, bgcolor: 'grey.200' }}

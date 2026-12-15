@@ -25,6 +25,7 @@ import Header from "../layout/Header";
 import Footer from "../layout/Footer";
 import Cart from "../layout_parts/Cart";
 import { clearCart } from "../../features/cartSlice";
+import { customerAuthFetch } from "../../services/customerAuthFetch";
 
 const roundMoney = (value) => Number(Number(value).toFixed(2));
 const DELIVERY_FEE = 40;
@@ -64,12 +65,7 @@ export default function CheckOut() {
   const effectiveDeliveryFee = items.length > 0 ? DELIVERY_FEE : 0;
   const grandTotal = roundMoney(cartTotal + effectiveDeliveryFee);
 
-  useEffect(() => {
-    if (isAuthenticated === false) {
-      navigate("/login");
-    }
-  }, [isAuthenticated, navigate]);
-
+  
   const showToast = (message, severity = "success") => {
     setToast({ open: true, message, severity });
   };
@@ -85,21 +81,24 @@ export default function CheckOut() {
   };
 
   const updateTransactionStatus = async (payload) => {
-    const res = await fetch(`${cleanBaseUrl}/payment/status`, {
+  const res = await customerAuthFetch(
+    `${cleanBaseUrl}/payment/status`,
+    {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        ...(access_token ? { Authorization: `Bearer ${access_token}` } : {}),
       },
       body: JSON.stringify(payload),
-    });
+    },
+    cleanBaseUrl
+  );
 
-    if (!res.ok) {
-      throw new Error("Failed to update transaction status on server.");
-    }
+  if (!res.ok) {
+    throw new Error("Failed to update transaction status on server.");
+  }
 
-    return res.json();
-  };
+  return res.json();
+};
 
   const openRazorpayGateway = (checkoutData, fallbackAmountPaise) => {
     if (!window.Razorpay) {
@@ -232,21 +231,24 @@ export default function CheckOut() {
         }));
     try {
       const url = `${cleanBaseUrl}/payment/checkouts`;
-      const response = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(access_token ? { Authorization: `Bearer ${access_token}` } : {}),
-        },
-        body: JSON.stringify({
-          ...shipping,
-          items: items.map((item) => ({
-            productId: item.id ?? item.productId,
-            quantity: item.quantity,
-          })),
-          amount: grandTotal,
-        }),
-      });
+      const response = await customerAuthFetch(
+  url,
+  {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      ...shipping,
+      items: items.map((item) => ({
+        productId: item.id ?? item.productId,
+        quantity: item.quantity,
+      })),
+      amount: grandTotal,
+    }),
+  },
+  cleanBaseUrl
+);
 
       if (!response.ok) {
         const errBody = await response.json().catch(() => ({}));

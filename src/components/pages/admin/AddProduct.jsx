@@ -32,6 +32,7 @@ import {
 import AdminHeader, { AdminMain } from "../../layout/AdminHeader";
 import AdminFooter from "../../layout/AdminFooter";
 import { useSelector } from "react-redux";
+import {adminAuthFetch} from '../../../services/adminAuthFetch';
 const CATEGORIES = [
   "Electronics",
   "Apparel & Fashion",
@@ -155,59 +156,63 @@ export default function AddProduct() {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleAddProduct = async (e) => {
-    e.preventDefault();
-    if (!validateForm()) return;
+  // 1. Safe preventDefault + safe response parsing
+const handleAddProduct = async (e) => {
+  e?.preventDefault?.();
+  if (!validateForm()) return;
 
-    setLoading(true);
-    try {
-      const payload = new FormData();
-      payload.append("name", formData.name.trim());
-      payload.append("price", String(parseFloat(formData.price) || 0));
-      payload.append(
-        "originalPrice",
-        String(parseFloat(formData.originalPrice) || 0)
-      );
-      payload.append("category", formData.category);
-      payload.append("status", "true");
-      payload.append("description", formData.description.trim());
+  setLoading(true);
+  try {
+    const payload = new FormData();
+    payload.append("name", formData.name.trim());
+    payload.append("price", String(Number(formData.price) || 0));
+    payload.append("originalPrice", String(Number(formData.originalPrice) || 0));
+    payload.append("category", formData.category);
+    payload.append("status", "true");
+    payload.append("description", formData.description.trim());
 
-      if (imageFile) {
-        payload.append("image", imageFile);
-      }
-
-      const result = await fetch("http://localhost:8000/product/add", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },  
-        body: payload,
-      });
-
-      const response = await result.json();
-      console.log(response);
-
-      if (!result.ok) {
-        throw new Error(response?.message || "Failed to add product");
-      }
-
-      setToast({
-        open: true,
-        message: "Product added to catalog successfully!",
-        severity: "success",
-      });
-      handleReset();
-    } catch (err) {
-      console.error(err);
-      setToast({
-        open: true,
-        message: err.message || "Network error while saving product.",
-        severity: "error",
-      });
-    } finally {
-      setLoading(false);
+    if (imageFile) {
+      payload.append("image", imageFile);
     }
-  };
+
+    const baseUrl = import.meta.env.VITE_API_URL || "http://localhost:8000";
+    const result = await adminAuthFetch(`${baseUrl}/product/add`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: payload,
+    });
+
+    const rawText = await result.text();
+    let data = null;
+    try {
+      data = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      data = null;
+    }
+
+    if (!result.ok) {
+      throw new Error(data?.message || data?.detail || `Failed to add product (${result.status})`);
+    }
+
+    setToast({
+      open: true,
+      message: "Product added to catalog successfully!",
+      severity: "success",
+    });
+    handleReset();
+  } catch (err) {
+    console.error(err);
+    setToast({
+      open: true,
+      message: err.message || "Network error while saving product.",
+      severity: "error",
+    });
+  } finally {
+    setLoading(false);
+  }
+};
 
   const discountPercent =
     Number(formData.originalPrice) > Number(formData.price) &&

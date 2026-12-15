@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -18,13 +18,26 @@ import {
 } from '@mui/material';
 import AdminHeader, { AdminMain } from '../../layout/AdminHeader';
 import AdminFooter from '../../layout/AdminFooter';
+import { adminAuthFetch } from '../../../services/adminAuthFetch';
+
+async function parseJsonSafely(response) {
+  const rawText = await response.text();
+  if (!rawText) return null;
+  try {
+    return JSON.parse(rawText);
+  } catch {
+    return null;
+  }
+}
 
 export default function Sales() {
   const { period } = useParams(); // "monthly" or "daily"
-  const isAdminAuthenticated = useSelector((state) => state.admin.isAdminAuthenticated);
-  const access_token = useSelector((state) => state.admin.access_token);
+  const isAdminAuthenticated = useSelector(
+    (state) => state.admin?.isAdminAuthenticated
+  );
+  const accessToken = useSelector((state) => state.admin?.access_token);
 
-  const baseUrl = process.env.REACT_APP_BACKEND_URL || '';
+  const baseUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8000';
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
@@ -32,19 +45,39 @@ export default function Sales() {
   const reportType = period?.toLowerCase();
   const isValidPeriod = reportType === 'monthly' || reportType === 'daily';
 
-  const fetchSales = async () => {
+  const resolveUrl = useCallback(
+    (path) => {
+      const normalizedBase = baseUrl.replace(/\/+$/, '');
+      return `${normalizedBase}/${path.replace(/^\/+/, '')}`;
+    },
+    [baseUrl]
+  );
+
+  const fetchSales = useCallback(async () => {
     if (!isValidPeriod) return;
     setLoading(true);
     try {
-      const response = await fetch(`${baseUrl}payment/sales/${reportType}`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${access_token}`,
-        },
-      });
-      const result = await response.json();
-      const list = Array.isArray(result) ? result : result.data || [];
+      const response = await adminAuthFetch(
+        resolveUrl(`payment/sales/${reportType}`),
+        {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          },
+        }
+      );
+
+      const result = await parseJsonSafely(response);
+      if (!response.ok) {
+        throw new Error(
+          result?.detail ||
+            result?.message ||
+            `Failed to fetch ${reportType} sales (${response.status})`
+        );
+      }
+
+      const list = Array.isArray(result) ? result : result?.data || [];
       setOrders(list.filter((order) => order.status === 'COMPLETED'));
     } catch (error) {
       console.error(`Error fetching ${reportType} sales:`, error);
@@ -52,10 +85,10 @@ export default function Sales() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [isValidPeriod, resolveUrl, reportType, accessToken]);
 
   useEffect(() => {
-    if (!isAdminAuthenticated || !access_token) {
+    if (!isAdminAuthenticated || !accessToken) {
       navigate('/system/admin/login');
       return;
     }
@@ -66,7 +99,7 @@ export default function Sales() {
     }
 
     fetchSales();
-  }, [isAdminAuthenticated, access_token, reportType]);
+  }, [isAdminAuthenticated, accessToken, isValidPeriod, navigate, fetchSales]);
 
   // Group completed orders by Month (used only when reportType === "monthly")
   const monthlySales = useMemo(() => {
@@ -87,7 +120,10 @@ export default function Sales() {
       });
 
       const itemsCount = Array.isArray(order.order_details?.items)
-        ? order.order_details.items.reduce((acc, item) => acc + (item.quantity || 1), 0)
+        ? order.order_details.items.reduce(
+            (acc, item) => acc + (item.quantity || 1),
+            0
+          )
         : 0;
 
       if (!map.has(sortKey)) {
@@ -106,7 +142,9 @@ export default function Sales() {
       entry.revenue += Number(order.amount || 0);
     });
 
-    return Array.from(map.values()).sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+    return Array.from(map.values()).sort((a, b) =>
+      b.sortKey.localeCompare(a.sortKey)
+    );
   }, [orders, reportType]);
 
   const totalRevenue = useMemo(
@@ -117,11 +155,11 @@ export default function Sales() {
   const pageTitle = reportType === 'monthly' ? 'Monthly Sales' : 'Daily Sales';
 
   const maskPhone = (phone) => {
-  if (!phone) return '';
-  const str = String(phone).trim();
-  if (str.length <= 4) return str;
-  return `...xxx${str.slice(-4)}`;
-};
+    if (!phone) return '';
+    const str = String(phone).trim();
+    if (str.length <= 4) return str;
+    return `...xxx${str.slice(-4)}`;
+  };
 
   return (
     <>
@@ -164,7 +202,9 @@ export default function Sales() {
                     <TableCell sx={{ fontWeight: 600 }}>Sno.</TableCell>
                     <TableCell sx={{ fontWeight: 600 }}>Date & Time</TableCell>
                     <TableCell sx={{ fontWeight: 600 }}>Customer</TableCell>
-                    <TableCell sx={{ fontWeight: 600 }}>Transaction / Payment ID</TableCell>
+                    <TableCell sx={{ fontWeight: 600 }}>
+                      Transaction / Payment ID
+                    </TableCell>
                     <TableCell sx={{ fontWeight: 600 }}>Items</TableCell>
                     <TableCell align="right" sx={{ fontWeight: 600 }}>
                       Amount (INR)
@@ -195,19 +235,21 @@ export default function Sales() {
                           )
                         : 0;
 
-                      const formattedDate = new Date(order.created_at).toLocaleString(
-                        'en-IN',
-                        {
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        }
-                      );
+                      const formattedDate = new Date(
+                        order.created_at
+                      ).toLocaleString('en-IN', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      });
 
                       return (
-                        <TableRow key={order.id || order.transaction_id || index} hover>
+                        <TableRow
+                          key={order.id || order.transaction_id || index}
+                          hover
+                        >
                           <TableCell>{index + 1}</TableCell>
                           <TableCell>{formattedDate}</TableCell>
                           <TableCell>
@@ -215,14 +257,19 @@ export default function Sales() {
                               {order.order_details?.fullName || 'N/A'}
                             </Typography>
                             {order.order_details?.phone && (
-                              <Typography variant="caption" color="text.secondary">
+                              <Typography
+                                variant="caption"
+                                color="text.secondary"
+                              >
                                 {maskPhone(order.order_details.phone)}
                               </Typography>
                             )}
                           </TableCell>
                           <TableCell>
                             <Typography variant="body2">
-                              {order.gateway_payment_id || order.transaction_id || '—'}
+                              {order.gateway_payment_id ||
+                                order.transaction_id ||
+                                '—'}
                             </Typography>
                           </TableCell>
                           <TableCell>{itemsCount || '—'}</TableCell>

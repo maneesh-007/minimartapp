@@ -34,6 +34,7 @@ import {
 } from "@mui/icons-material";
 import AdminHeader, { AdminMain } from "../../layout/AdminHeader";
 import AdminFooter from "../../layout/AdminFooter";
+import { adminAuthFetch } from "../../../services/adminAuthFetch";
 
 const CATEGORIES = [
   "Electronics",
@@ -84,16 +85,24 @@ function ErrorFallback({ error, resetErrorBoundary }) {
   );
 }
 
+async function parseJsonSafely(response) {
+  const rawText = await response.text();
+  if (!rawText) return null;
+  try {
+    return JSON.parse(rawText);
+  } catch {
+    return null;
+  }
+}
+
 export default function EditProduct() {
   const params = useParams();
   const productId = params.id || params.productId;
   const navigate = useNavigate();
 
-  const [isAdminAuthenticated, accessToken] = useSelector((state) => [
-    state.admin?.isAdminAuthenticated,
-    state.admin?.access_token,
-  ]);
-  const baseUrl = process.env.REACT_APP_BACKEND_URL || "http://localhost:8000/";
+  const isAdminAuthenticated = useSelector((state) => state.admin?.isAdminAuthenticated);
+  const accessToken = useSelector((state) => state.admin?.access_token);
+  const baseUrl = process.env.REACT_APP_BACKEND_URL || "http://localhost:8000";
 
   const [formData, setFormData] = useState(INITIAL_FORM_STATE);
   const [initialProductData, setInitialProductData] = useState(INITIAL_FORM_STATE);
@@ -117,8 +126,8 @@ export default function EditProduct() {
       if (path.startsWith("http://") || path.startsWith("https://")) {
         return path;
       }
-      const normalizedBase = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
-      return `${normalizedBase}${path.replace(/^\/+/, "")}`;
+      const normalizedBase = baseUrl.replace(/\/+$/, "");
+      return `${normalizedBase}/${path.replace(/^\/+/, "")}`;
     },
     [baseUrl]
   );
@@ -130,19 +139,22 @@ export default function EditProduct() {
     }
     setFetching(true);
     try {
-      const response = await fetch(`${resolveUrl(`product/${productId}`)}`, {
+      const response = await adminAuthFetch(resolveUrl(`product/${productId}`), {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
           ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         },
       });
-      const data = await response.json();
+
+      const data = await parseJsonSafely(response);
       if (!response.ok) {
-        throw new Error(data?.detail || data?.message || "Failed to load product details");
+        throw new Error(
+          data?.detail || data?.message || `Failed to load product details (${response.status})`
+        );
       }
 
-      const product = data?.product || data;
+      const product = data?.product || data || {};
       const featuredValue =
         product.is_featured !== undefined
           ? Boolean(product.is_featured)
@@ -258,7 +270,7 @@ export default function EditProduct() {
   };
 
   const handleUpdateProduct = async (e) => {
-    e.preventDefault();
+    e?.preventDefault?.();
     if (!validateForm()) return;
 
     setSaving(true);
@@ -279,7 +291,7 @@ export default function EditProduct() {
         payload.append("image", imageFile);
       }
 
-      const response = await fetch(resolveUrl(`product/update/${productId}`), {
+      const response = await adminAuthFetch(resolveUrl(`product/update/${productId}`), {
         method: "PUT",
         headers: {
           ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
@@ -287,9 +299,11 @@ export default function EditProduct() {
         body: payload,
       });
 
-      const result = await response.json();
+      const result = await parseJsonSafely(response);
       if (!response.ok) {
-        throw new Error(result?.detail || result?.message || "Failed to update product");
+        throw new Error(
+          result?.detail || result?.message || `Failed to update product (${response.status})`
+        );
       }
 
       setInitialProductData({ ...formData });
