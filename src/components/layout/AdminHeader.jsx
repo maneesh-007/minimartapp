@@ -36,7 +36,8 @@ import RemoveCircleOutlineOutlinedIcon from "@mui/icons-material/RemoveCircleOut
 import AccountCircleOutlinedIcon from "@mui/icons-material/AccountCircleOutlined";
 import LockResetOutlinedIcon from "@mui/icons-material/LockResetOutlined";
 import LogoutOutlinedIcon from "@mui/icons-material/LogoutOutlined";
-
+import { useDispatch } from "react-redux";
+import { clearAdmin } from "../../features/adminSlice";
 export const DRAWER_WIDTH = 265;
 
 export default function AdminHeader({
@@ -60,6 +61,7 @@ export default function AdminHeader({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [anchorEl, setAnchorEl] = useState(null);
   const openProfileMenu = Boolean(anchorEl);
+  const baseUrl = process.env.REACT_APP_BACKEND_URL;
 
   const [openMenus, setOpenMenus] = useState({
     products: false,
@@ -68,6 +70,7 @@ export default function AdminHeader({
     txMonthly: false,
     txDaily: false,
   });
+  const dispatch = useDispatch();
 
   const toggleMenu = (key) => {
     setOpenMenus((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -88,14 +91,27 @@ export default function AdminHeader({
     setAnchorEl(null);
   };
 
-  const handleLogoutClick = () => {
-    handleProfileClose();
+  const handleLogoutClick = async () => {
+  handleProfileClose();
+
+  try {
+    const normalizedBase = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+    await fetch(`${normalizedBase}admin/logout`, {
+      method: "POST",
+      credentials: "include",
+    });
+  } catch (err) {
+    console.error("Admin logout error:", err);
+  } finally {
+    dispatch(clearAdmin());
+
     if (onLogout) {
       onLogout();
     } else {
       navigate("/system/admin/login");
     }
-  };
+  }
+};
 
   const navItemSx = (active) => ({
     borderRadius: 2,

@@ -1,7 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
-import { Link as RouterLink } from "react-router-dom";
+import { Link as RouterLink, useNavigate } from "react-router-dom";
 import {
+  Stack,
+  Avatar,
+  Menu,
+  MenuItem,
+  ListItemIcon,
   AppBar,
   Toolbar,
   Typography,
@@ -11,7 +16,6 @@ import {
   Badge,
   IconButton,
   InputBase,
-  Stack,
   Drawer,
   List,
   ListItem,
@@ -24,7 +28,11 @@ import SearchIcon from "@mui/icons-material/Search";
 import ShoppingBagOutlinedIcon from "@mui/icons-material/ShoppingBagOutlined";
 import MenuIcon from "@mui/icons-material/Menu";
 import CloseIcon from "@mui/icons-material/Close";
-
+import PersonIcon from "@mui/icons-material/Person";
+import LockResetIcon from "@mui/icons-material/LockReset";
+import LogoutIcon from "@mui/icons-material/Logout";
+import { useDispatch } from "react-redux";
+import {setAccessToken} from '../../features/authSlice';
 const NAV_LINKS = [
   { label: "Home", to: "/" },
   { label: "Featured", to: "/featured" },
@@ -39,6 +47,219 @@ export default function Header({
 }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const totalQuantity = useSelector((state) => state.cart.totalQuantity);
+
+  const [anchorEl, setAnchorEl] = useState(null);
+  const openProfileMenu = Boolean(anchorEl);
+  const navigate = useNavigate();
+  const [auth, setAuth] = useState(false);
+   const { isAuthenticated, isInitializing } = useSelector(
+    (state) => state.auth
+  );
+  const dispatch = useDispatch();
+  const baseUrl = process.env.REACT_APP_BACKEND_URL || "";
+
+
+  useEffect(()=>{
+
+    setAuth(isAuthenticated);
+
+  },[isAuthenticated]);
+
+  const handleMenuOpen = (event) => {
+    setAnchorEl(event.currentTarget);
+  };
+
+  const handleMenuClose = () => {
+    setAnchorEl(null);
+  };
+
+  const handleNavigate = (path) => {
+    handleMenuClose();
+    setMobileMenuOpen(false);
+    navigate(path);
+  };
+
+  const handleLogout = async() => {
+    handleMenuClose();
+    setMobileMenuOpen(false);
+    setAuth(false);
+    
+    try {
+    const normalizedBase = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+    const url = `${normalizedBase}customer/logout`;
+
+    await fetch(url, {
+      method: "POST",
+      credentials: "include",
+    });
+  } catch (error) {
+    console.error("Logout error:", error);
+  } finally {
+    dispatch(
+      setAccessToken({
+        access_token: null,
+        isAuthenticated: false,
+      })
+    );
+    navigate("/");
+  }
+  };
+
+  const renderDesktopAuth = () => {
+    if (!auth) {
+      return (
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{ display: { xs: "none", sm: "flex" }, flexShrink: 0 }}
+        >
+          <Button
+            component={RouterLink}
+            to="/login"
+            sx={{
+              color: "#0f172a",
+              fontWeight: 600,
+              fontSize: "0.85rem",
+              textTransform: "none",
+              px: 1.75,
+              borderRadius: 2,
+              "&:hover": { bgcolor: "#f1f5f9" },
+            }}
+          >
+            Login
+          </Button>
+          <Button
+            variant="contained"
+            disableElevation
+            component={RouterLink}
+            to="/signup"
+            sx={{
+              bgcolor: "#0f172a",
+              color: "#fff",
+              fontWeight: 600,
+              fontSize: "0.85rem",
+              textTransform: "none",
+              px: 2,
+              borderRadius: 2,
+              "&:hover": { bgcolor: "#1e293b" },
+            }}
+          >
+            Sign Up
+          </Button>
+        </Stack>
+      );
+    }
+
+    return (
+      <Box sx={{ display: { xs: "none", sm: "flex" }, flexShrink: 0 }}>
+        <IconButton
+          onClick={handleMenuOpen}
+          size="small"
+          aria-controls={openProfileMenu ? "profile-menu" : undefined}
+          aria-haspopup="true"
+          aria-expanded={openProfileMenu ? "true" : undefined}
+        >
+          <Avatar sx={{ bgcolor: "#0f172a", width: 38, height: 38 }}>
+            <PersonIcon fontSize="small" />
+          </Avatar>
+        </IconButton>
+      </Box>
+    );
+  };
+
+  const renderMobileAuth = () => {
+    if (!auth) {
+      return (
+        <Stack spacing={1.25}>
+          <Button
+            fullWidth
+            variant="outlined"
+            component={RouterLink}
+            to="/login"
+            onClick={() => setMobileMenuOpen(false)}
+            sx={{
+              borderColor: "#cbd5e1",
+              color: "#0f172a",
+              fontWeight: 600,
+              textTransform: "none",
+              borderRadius: 2,
+            }}
+          >
+            Login
+          </Button>
+          <Button
+            fullWidth
+            variant="contained"
+            disableElevation
+            component={RouterLink}
+            to="/signup"
+            onClick={() => setMobileMenuOpen(false)}
+            sx={{
+              bgcolor: "#0f172a",
+              color: "#fff",
+              fontWeight: 600,
+              textTransform: "none",
+              borderRadius: 2,
+            }}
+          >
+            Sign Up
+          </Button>
+        </Stack>
+      );
+    }
+
+    return (
+      <Stack spacing={1}>
+        <Button
+          fullWidth
+          variant="outlined"
+          startIcon={<ShoppingBagOutlinedIcon />}
+          onClick={() => handleNavigate("/my-orders")}
+          sx={{
+            justifyContent: "flex-start",
+            borderColor: "#e2e8f0",
+            color: "#0f172a",
+            fontWeight: 600,
+            textTransform: "none",
+            borderRadius: 2,
+          }}
+        >
+          My Orders
+        </Button>
+        <Button
+          fullWidth
+          variant="outlined"
+          startIcon={<LockResetIcon />}
+          onClick={() => handleNavigate("/change-password")}
+          sx={{
+            justifyContent: "flex-start",
+            borderColor: "#e2e8f0",
+            color: "#0f172a",
+            fontWeight: 600,
+            textTransform: "none",
+            borderRadius: 2,
+          }}
+        >
+          Change Password
+        </Button>
+        <Button
+          fullWidth
+          variant="text"
+          color="error"
+          startIcon={<LogoutIcon />}
+          onClick={handleLogout}
+          sx={{
+            justifyContent: "flex-start",
+            fontWeight: 600,
+            textTransform: "none",
+            borderRadius: 2,
+          }}
+        >
+          Logout
+        </Button>
+      </Stack>
+    );
+  };
 
   return (
     <>
@@ -170,46 +391,8 @@ export default function Header({
 
             <Box sx={{ flexGrow: 1, display: { xs: "none", lg: "block" } }} />
 
-            {/* Desktop Auth Buttons (Login / Sign Up) */}
-            <Stack
-              direction="row"
-              spacing={1}
-              sx={{ display: { xs: "none", sm: "flex" }, flexShrink: 0 }}
-            >
-              <Button
-                component={RouterLink}
-                to="/login"
-                sx={{
-                  color: "#0f172a",
-                  fontWeight: 600,
-                  fontSize: "0.85rem",
-                  textTransform: "none",
-                  px: 1.75,
-                  borderRadius: 2,
-                  "&:hover": { bgcolor: "#f1f5f9" },
-                }}
-              >
-                Login
-              </Button>
-              <Button
-                variant="contained"
-                disableElevation
-                component={RouterLink}
-                to="/signup"
-                sx={{
-                  bgcolor: "#0f172a",
-                  color: "#fff",
-                  fontWeight: 600,
-                  fontSize: "0.85rem",
-                  textTransform: "none",
-                  px: 2,
-                  borderRadius: 2,
-                  "&:hover": { bgcolor: "#1e293b" },
-                }}
-              >
-                Sign Up
-              </Button>
-            </Stack>
+            {/* Desktop Auth / Profile */}
+            {renderDesktopAuth()}
 
             {/* Cart Trigger */}
             <IconButton
@@ -238,6 +421,50 @@ export default function Header({
           </Toolbar>
         </Container>
       </AppBar>
+
+      {/* Shared Profile Menu for Desktop */}
+      <Menu
+        id="profile-menu"
+        anchorEl={anchorEl}
+        open={openProfileMenu}
+        onClose={handleMenuClose}
+        transformOrigin={{ horizontal: "right", vertical: "top" }}
+        anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
+        slotProps={{
+          paper: {
+            elevation: 3,
+            sx: {
+              mt: 1,
+              minWidth: 190,
+              borderRadius: 2,
+              border: "1px solid #e2e8f0",
+            },
+          },
+        }}
+      >
+        <MenuItem onClick={() => handleNavigate("/my-orders")}>
+          <ListItemIcon>
+            <ShoppingBagOutlinedIcon fontSize="small" />
+          </ListItemIcon>
+          My Orders
+        </MenuItem>
+
+        <MenuItem onClick={() => handleNavigate("/change-password")}>
+          <ListItemIcon>
+            <LockResetIcon fontSize="small" />
+          </ListItemIcon>
+          Change Password
+        </MenuItem>
+
+        <Divider />
+
+        <MenuItem onClick={handleLogout} sx={{ color: "error.main" }}>
+          <ListItemIcon>
+            <LogoutIcon fontSize="small" color="error" />
+          </ListItemIcon>
+          Logout
+        </MenuItem>
+      </Menu>
 
       {/* Mobile Drawer Menu */}
       <Drawer
@@ -282,41 +509,7 @@ export default function Header({
 
         <Divider sx={{ my: 2 }} />
 
-        <Stack spacing={1.25}>
-          <Button
-            fullWidth
-            variant="outlined"
-            component={RouterLink}
-            to="/login"
-            onClick={() => setMobileMenuOpen(false)}
-            sx={{
-              borderColor: "#cbd5e1",
-              color: "#0f172a",
-              fontWeight: 600,
-              textTransform: "none",
-              borderRadius: 2,
-            }}
-          >
-            Login
-          </Button>
-          <Button
-            fullWidth
-            variant="contained"
-            disableElevation
-            component={RouterLink}
-            to="/signup"
-            onClick={() => setMobileMenuOpen(false)}
-            sx={{
-              bgcolor: "#0f172a",
-              color: "#fff",
-              fontWeight: 600,
-              textTransform: "none",
-              borderRadius: 2,
-            }}
-          >
-            Sign Up
-          </Button>
-        </Stack>
+        {renderMobileAuth()}
       </Drawer>
     </>
   );

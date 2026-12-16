@@ -122,7 +122,7 @@ export default function Product({ searchQuery = "", onAddToCart }) {
         {filteredProducts.map((product) => {
           const isWishlisted = wishlist.includes(product.id);
           return (
-            <Grid size={{ xs: 12, sm: 6, md: 4 }} key={product.id}>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }} key={product._id}>
               <Card
                 elevation={0}
                 sx={{

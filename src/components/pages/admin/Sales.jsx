@@ -88,10 +88,6 @@ export default function Sales() {
   }, [isValidPeriod, resolveUrl, reportType, accessToken]);
 
   useEffect(() => {
-    if (!isAdminAuthenticated || !accessToken) {
-      navigate('/system/admin/login');
-      return;
-    }
 
     if (!isValidPeriod) {
       navigate('/system/admin/sales/daily', { replace: true });
