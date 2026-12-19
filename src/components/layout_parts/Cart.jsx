@@ -5,10 +5,9 @@ import {
   IconButton,
   Drawer,
   List,
-  ListItem,
-  ListItemText,
   Divider,
   Stack,
+  Paper,
 } from "@mui/material";
 import ShoppingBagOutlinedIcon from "@mui/icons-material/ShoppingBagOutlined";
 import CloseIcon from "@mui/icons-material/Close";
@@ -35,64 +34,180 @@ export default function Cart({ open, onClose, onCheckout }) {
       anchor="right"
       open={open}
       onClose={onClose}
-      PaperProps={{ sx: { width: { xs: "100%", sm: 380 }, p: 3 } }}
+      slotProps={{
+        paper: {
+          sx: {
+            width: { xs: "100%", sm: 400 },
+            maxWidth: "100vw",
+            p: 3,
+            display: "flex",
+            flexDirection: "column",
+            boxSizing: "border-box",
+            bgcolor: "#ffffff",
+          },
+        },
+      }}
     >
-      <Stack
-        direction="row"
-        justifyContent="space-between"
-        alignItems="center"
-        sx={{ mb: 2 }}
+      {/* Header */}
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 1,
+          pb: 2,
+          borderBottom: "1px solid #e2e8f0",
+        }}
       >
-        <Typography variant="h6" fontWeight={800}>
-          Shopping Bag ({totalQuantity})
-        </Typography>
-        <IconButton onClick={onClose} size="small">
+        <Box
+          sx={{
+            display: "flex",
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 1,
+            minWidth: 0,
+          }}
+        >
+          <Typography variant="h6" fontWeight={800} color="#0f172a" noWrap>
+            Shopping Bag
+          </Typography>
+          <Box
+            component="span"
+            sx={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0,
+              minWidth: 22,
+              height: 22,
+              px: 0.75,
+              borderRadius: 999,
+              bgcolor: "#0f172a",
+              color: "#ffffff",
+              fontSize: 12,
+              fontWeight: 700,
+              lineHeight: 1,
+              position: "static",
+              top: "auto",
+            }}
+          >
+            {totalQuantity}
+          </Box>
+        </Box>
+
+        <IconButton
+          onClick={onClose}
+          size="small"
+          aria-label="Close cart"
+          sx={{ flexShrink: 0 }}
+        >
           <CloseIcon />
         </IconButton>
-      </Stack>
+      </Box>
 
-      <Divider sx={{ mb: 2 }} />
-
+      {/* Empty State */}
       {items.length === 0 ? (
-        <Box sx={{ py: 8, textAlign: "center" }}>
+        <Box
+          sx={{
+            flexGrow: 1,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            textAlign: "center",
+            py: 8,
+          }}
+        >
           <ShoppingBagOutlinedIcon
-            sx={{ fontSize: 48, color: "#cbd5e1", mb: 1 }}
+            sx={{ fontSize: 56, color: "#cbd5e1", mb: 1.5 }}
           />
-          <Typography variant="body1" fontWeight={600} color="text.secondary">
+          <Typography variant="subtitle1" fontWeight={700} color="#334155">
             Your bag is empty
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
             Add items from the catalog to get started.
           </Typography>
         </Box>
       ) : (
         <>
-          <List sx={{ flexGrow: 1, overflowY: "auto" }}>
-            {items.map((item) => (
-              <ListItem
-                key={item.productId}
-                disableGutters
-                secondaryAction={
-                  <IconButton
-                    edge="end"
-                    onClick={() => dispatch(removeItem(item.productId))}
+          {/* Cart Items */}
+          <List
+            sx={{
+              flexGrow: 1,
+              overflowY: "auto",
+              py: 2,
+              display: "flex",
+              flexDirection: "column",
+              gap: 1.5,
+            }}
+          >
+            {items.map((item) => {
+              const lineTotal = item.price * item.quantity;
+
+              return (
+                <Paper
+                  key={item.productId}
+                  variant="outlined"
+                  sx={{
+                    p: 1.75,
+                    borderRadius: 2.5,
+                    borderColor: "#e2e8f0",
+                    bgcolor: "#f8fafc",
+                    width: "100%",
+                    boxSizing: "border-box",
+                    overflow: "hidden",
+                  }}
+                >
+                  <Stack
+                    direction="row"
+                    justifyContent="space-between"
+                    alignItems="flex-start"
+                    spacing={1}
                   >
-                    <DeleteIcon fontSize="small" />
-                  </IconButton>
-                }
-              >
-                <ListItemText
-                  primary={
-                    <Typography variant="subtitle2" fontWeight={700}>
-                      {item.name || item.productId}
-                    </Typography>
-                  }
-                  secondary={
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography
+                        variant="subtitle2"
+                        fontWeight={700}
+                        color="#0f172a"
+                        noWrap
+                      >
+                        {item.name || item.productId}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        ₹{item.price.toLocaleString("en-IN")} each
+                      </Typography>
+                    </Box>
+
+                    <IconButton
+                      size="small"
+                      onClick={() => dispatch(removeItem(item.productId))}
+                      sx={{
+                        flexShrink: 0,
+                        color: "#94a3b8",
+                        "&:hover": { color: "#ef4444", bgcolor: "#fee2e2" },
+                      }}
+                      aria-label="Remove item"
+                    >
+                      <DeleteIcon fontSize="small" />
+                    </IconButton>
+                  </Stack>
+
+                  <Stack
+                    direction="row"
+                    justifyContent="space-between"
+                    alignItems="center"
+                    sx={{ mt: 1.5 }}
+                  >
+                    {/* Quantity Stepper */}
                     <Stack
                       direction="row"
                       alignItems="center"
-                      spacing={1}
-                      sx={{ mt: 0.5 }}
+                      sx={{
+                        border: "1px solid #cbd5e1",
+                        borderRadius: 1.5,
+                        bgcolor: "#ffffff",
+                      }}
                     >
                       <IconButton
                         size="small"
@@ -104,10 +219,19 @@ export default function Cart({ open, onClose, onCheckout }) {
                             })
                           )
                         }
+                        sx={{ borderRadius: 1.5, p: 0.5 }}
                       >
-                        <RemoveIcon fontSize="inherit" />
+                        <RemoveIcon sx={{ fontSize: 16 }} />
                       </IconButton>
-                      <Typography variant="body2">{item.quantity}</Typography>
+
+                      <Typography
+                        variant="body2"
+                        fontWeight={700}
+                        sx={{ minWidth: 28, textAlign: "center" }}
+                      >
+                        {item.quantity}
+                      </Typography>
+
                       <IconButton
                         size="small"
                         onClick={() =>
@@ -118,49 +242,79 @@ export default function Cart({ open, onClose, onCheckout }) {
                             })
                           )
                         }
+                        sx={{ borderRadius: 1.5, p: 0.5 }}
                       >
-                        <AddIcon fontSize="inherit" />
+                        <AddIcon sx={{ fontSize: 16 }} />
                       </IconButton>
-                      <Typography variant="body2" color="text.secondary">
-                        × ₹{item.price.toLocaleString("en-IN")}
-                      </Typography>
                     </Stack>
-                  }
-                />
-              </ListItem>
-            ))}
+
+                    {/* Item Total */}
+                    <Typography
+                      variant="subtitle2"
+                      fontWeight={800}
+                      color="#0f172a"
+                      sx={{ whiteSpace: "nowrap" }}
+                    >
+                      ₹{lineTotal.toLocaleString("en-IN")}
+                    </Typography>
+                  </Stack>
+                </Paper>
+              );
+            })}
           </List>
 
-          <Divider sx={{ my: 2 }} />
+          <Divider />
 
-          <Stack direction="row" justifyContent="space-between" sx={{ mb: 2 }}>
-            <Typography variant="subtitle1" color="text.secondary">
-              Subtotal
-            </Typography>
-            <Typography variant="h6" fontWeight={800}>
-              ₹{cartTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-            </Typography>
-          </Stack>
+          {/* Footer */}
+          <Box sx={{ pt: 2 }}>
+            <Stack
+              direction="row"
+              justifyContent="space-between"
+              alignItems="center"
+              gap={2}
+              sx={{ mb: 0.5 }}
+            >
+              <Typography variant="body1" color="text.secondary" fontWeight={500}>
+                Subtotal
+              </Typography>
+              <Typography
+                variant="h6"
+                fontWeight={800}
+                color="#0f172a"
+                sx={{ whiteSpace: "nowrap" }}
+              >
+                ₹{cartTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+              </Typography>
+            </Stack>
 
-          <Button
-            component={RouterLink}
-            to="/checkout"
-            fullWidth
-            variant="contained"
-            size="large"
-            disableElevation
-            onClick={handleCheckoutClick}
-            sx={{
-              bgcolor: "#0f172a",
-              textTransform: "none",
-              fontWeight: 700,
-              borderRadius: 2,
-              py: 1.3,
-              "&:hover": { bgcolor: "#1e293b" },
-            }}
-          >
-            Proceed to Checkout
-          </Button>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ display: "block", mb: 2 }}
+            >
+              Taxes and delivery calculated at checkout.
+            </Typography>
+
+            <Button
+              component={RouterLink}
+              to="/checkout"
+              fullWidth
+              variant="contained"
+              size="large"
+              disableElevation
+              onClick={handleCheckoutClick}
+              sx={{
+                bgcolor: "#0f172a",
+                textTransform: "none",
+                fontWeight: 700,
+                borderRadius: 2,
+                py: 1.4,
+                "&:hover": { bgcolor: "#1e293b" },
+              }}
+            >
+              Proceed to Checkout
+            </Button>
+          </Box>
         </>
       )}
     </Drawer>

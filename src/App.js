@@ -18,6 +18,7 @@ import About from "./components/pages/About";
 import Contact from "./components/pages/Contact";
 import Featured from "./components/pages/Featured";
 import Feedback from "./components/pages/admin/Feedback";
+import Transactions from "./components/pages/admin/Transactions";
 import Sales from "./components/pages/admin/Sales";
 import CustomerRouteGuard from "./components/CustomerRouteGuard";
 import AdminRouteGuard from "./components/AdminRouteGuard";
@@ -53,6 +54,7 @@ export default function App() {
                <Route path="products/:id" element={<EditProduct />} />
                <Route path="products" element={<Products />} />  
                <Route path="sales/:period" element={<Sales />} />
+               <Route path="transactions/:period/:kind" element={<Transactions/>} />
                </Route>
             </Route>
           </Routes>

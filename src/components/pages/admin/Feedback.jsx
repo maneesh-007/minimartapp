@@ -123,13 +123,7 @@ export default function Feedback() {
   }, [accessToken, resolveEndpoint]);
 
   useEffect(() => {
-    if (isAdminAuthenticated === false && !accessToken) {
-      // navigate("/system/admin/login");
-      console.log("Admin not authenticated. Redirecting to login.");
-      console.log("isAdminAuthenticated:", isAdminAuthenticated);
-      console.log("accessToken:", accessToken);
-      return;
-    }
+    
     fetchFeedbacks();
   }, [isAdminAuthenticated, accessToken, navigate, fetchFeedbacks]);
 
